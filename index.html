@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex Scholars Online Academy</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Helvetica,sans-serif;
+  background:linear-gradient(to right,#0f2027,#203a43,#2c5364);
+  color:white;
+  text-align:center;
+}
+.page{display:none}
+.active{display:block}
+
+.box{
+  background:#fff;
+  color:#000;
+  width:95%;
+  max-width:460px;
+  margin:30px auto;
+  padding:25px;
+  border-radius:12px;
+}
+
+input,textarea{
+  width:100%;
+  padding:14px;
+  margin:10px 0;
+  font-size:16px;
+}
+
+button{
+  width:100%;
+  padding:14px;
+  background:#0f2027;
+  color:#fff;
+  border:none;
+  font-size:16px;
+  border-radius:6px;
+  cursor:pointer;
+}
+button:hover{background:#203a43}
+
+.notice{color:red;font-weight:bold}
+.highlight{
+  border:3px solid #ffd700;
+  padding:16px;
+  margin:20px auto;
+  background:rgba(0,0,0,.25);
+  font-weight:bold;
+}
+
+.comment{
+  background:#fff;
+  color:#000;
+  width:95%;
+  margin:10px auto;
+  padding:12px;
+  border-radius:6px;
+  text-align:left;
+}
+
+.admin{
+  background:#000;
+  color:#00ff99;
+  padding:20px;
+  margin:20px;
+  border-radius:10px;
+}
+
+.status{font-weight:bold}
+.paid{color:green}
+.pending{color:orange}
+.approved{color:lime}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="page active" id="login">
+  <div class="box">
+    <h2>Student Login</h2>
+    <p class="notice">Please enter your real and original name</p>
+    <input id="name" placeholder="Full Name">
+    <input type="email" placeholder="Gmail Address">
+    <input type="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+  </div>
+</div>
+
+<!-- FEE -->
+<div class="page" id="fee">
+  <div class="box">
+    <h2>Admission Fee & Payment Process</h2>
+
+    <p><b>Admission Fee:</b> Rs. 1000</p>
+    <p><b>Fee Per Subject:</b> Rs. 5000</p>
+    <p><b>Subjects:</b> English • Biology • Computer</p>
+
+    <hr>
+
+    <p><b>Payment Method:</b> EasyPaisa</p>
+    <p><b>Account Number:</b> 0329-3994699</p>
+
+    <div class="highlight">
+      1. Pay the admission fee via EasyPaisa.<br>
+      2. Upload your payment screenshot.<br>
+      3. Contact the academy on WhatsApp to receive the authorization password.<br>
+      4. Enter the password and click Verify Admission.
+    </div>
+
+    <input type="file" accept="image/*">
+
+    <a href="https://wa.me/923293994699?text=Hello%20Apex%20Scholars,%20I%20have%20paid%20the%20admission%20fee.%20Please%20send%20me%20the%20authorization%20password."
+       target="_blank">
+      <button style="background:#25D366">Get Password via WhatsApp</button>
+    </a>
+
+    <input id="secret" placeholder="Enter Authorization Password (Received on WhatsApp)">
+    <button onclick="verify()">Verify Admission</button>
+  </div>
+</div>
+
+<!-- WELCOME -->
+<div class="page" id="welcome">
+  <h1 style="color:#ffd700">Welcome to Apex Scholars Online Academy</h1>
+  <p>Professional Online Education & Career Guidance</p>
+  <button onclick="show('dashboard')">Go to Dashboard</button>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page" id="dashboard">
+  <h2 style="color:#ffd700">Student Dashboard</h2>
+
+  <div class="highlight">
+    Admission Status: <span id="admStatus" class="status pending">Pending Approval</span><br>
+    Fee Status: <span id="feeStatus" class="status pending">Pending</span><br>
+    Certificate: Available after admin approval
+  </div>
+
+  <button onclick="show('academy')">Enter Academy</button>
+</div>
+
+<!-- ACADEMY -->
+<div class="page" id="academy">
+  <h2 style="color:#ffd700">Apex Scholars Online Academy</h2>
+
+  <div class="highlight">
+    We provide professional online courses, academic excellence,
+    and future career guidance to help students earn while they learn.
+  </div>
+
+  <h3>Student Feedback</h3>
+  <textarea id="comment" placeholder="Write your feedback here"></textarea>
+  <button onclick="addComment()">Submit Feedback</button>
+
+  <div id="comments"></div>
+
+  <hr>
+
+  <h3>📢 Admin Announcements</h3>
+  <textarea disabled placeholder="Only academy administration can post announcements"></textarea>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="page" id="admin">
+  <div class="admin">
+    <h2>Admin Control Panel</h2>
+    <p>Total Registered Students: <span id="count"></span></p>
+
+    <button onclick="approveStudent()">Approve Admission</button>
+    <button onclick="markPaid()">Mark Fee as Paid</button>
+
+    <input id="newPass" placeholder="Change Authorization Password">
+    <button onclick="changePass()">Update Password</button>
+
+    <p style="font-size:13px;color:#ffd700">
+      Restricted Access — Academy Administration Only
+    </p>
+  </div>
+</div>
+
+<script>
+/* FIREBASE CONFIG */
+const firebaseConfig={
+  apiKey:"PASTE_HERE",
+  authDomain:"PASTE_HERE",
+  projectId:"PASTE_HERE"
+};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+
+let admissionPassword="Apex$123";
+
+/* Page switch */
+function show(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+/* Login */
+function login(){
+  let name=document.getElementById("name").value;
+  if(name===""){alert("Full name is required.");return;}
+  db.collection("students").add({name:name,time:new Date()});
+  show("fee");
+}
+
+/* Verify */
+function verify(){
+  if(document.getElementById("secret").value===admissionPassword){
+    show("welcome");
+  }else{
+    alert("Invalid authorization password.");
+  }
+}
+
+/* Comments */
+function addComment(){
+  let t=document.getElementById("comment").value;
+  if(t.toLowerCase().includes("bad")){
+    alert("Comment blocked by administration.");
+    return;
+  }
+  let d=document.createElement("div");
+  d.className="comment";
+  d.innerText=t;
+  document.getElementById("comments").appendChild(d);
+  document.getElementById("comment").value="";
+}
+
+/* ADMIN ACCESS → CTRL + SHIFT + A */
+document.addEventListener("keydown",e=>{
+  if(e.ctrlKey && e.shiftKey && e.key==="A"){
+    db.collection("students").get().then(s=>{
+      document.getElementById("count").innerText=s.size;
+      show("admin");
+    });
+  }
+});
+
+/* Admin actions */
+function markPaid(){
+  document.getElementById("feeStatus").innerText="Paid";
+  document.getElementById("feeStatus").className="status paid";
+}
+
+function approveStudent(){
+  document.getElementById("admStatus").innerText="Approved";
+  document.getElementById("admStatus").className="status approved";
+}
+
+function changePass(){
+  let p=document.getElementById("newPass").value;
+  if(p!==""){admissionPassword=p;alert("Password updated successfully.");}
+}
+</script>
+
+</body>
+</html>
